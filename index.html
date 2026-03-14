@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>待ち牌チェッカー</title>
+    <style>
+        *, *::before, *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Hiragino Sans', sans-serif;
+            background: #1a5c2a;
+            background-image:
+                radial-gradient(ellipse at center, #1e6b30 0%, #144a22 100%);
+            color: #f0e6d3;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            padding: 16px;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 480px;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 20px;
+            padding: 12px 0;
+            border-bottom: 2px solid rgba(255, 215, 0, 0.3);
+        }
+
+        header h1 {
+            font-size: 1.5rem;
+            color: #ffd700;
+            letter-spacing: 0.1em;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.4);
+        }
+
+        /* Section cards */
+        .card {
+            background: rgba(0, 0, 0, 0.25);
+            border: 1px solid rgba(255, 215, 0, 0.15);
+            border-radius: 12px;
+            padding: 14px;
+            margin-bottom: 12px;
+        }
+
+        .card-label {
+            font-size: 0.8rem;
+            color: #c8b88a;
+            margin-bottom: 10px;
+            font-weight: 600;
+            letter-spacing: 0.05em;
+        }
+
+        /* Hand display */
+        .hand-info {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .hand-count {
+            font-size: 0.85rem;
+            color: #ffd700;
+            font-weight: 600;
+        }
+
+        .hand-tiles {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+            min-height: 58px;
+            align-items: center;
+        }
+
+        .hand-tile {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 36px;
+            height: 50px;
+            border: 1px solid #b8a070;
+            border-radius: 4px;
+            background: linear-gradient(180deg, #fff 0%, #f5edd5 60%, #e8dcc0 100%);
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: #1a1a2e;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            user-select: none;
+            box-shadow: 0 2px 3px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+        }
+
+        .hand-tile:hover {
+            background: linear-gradient(180deg, #ffcccc 0%, #ffaaaa 100%);
+            border-color: #cc4444;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.4);
+        }
+
+        .hand-empty {
+            color: #7a9a7a;
+            font-size: 0.85rem;
+        }
+
+        /* Tile input buttons */
+        .tile-buttons {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 8px;
+        }
+
+        .tile-btn {
+            position: relative;
+            aspect-ratio: 3 / 4;
+            border: 1px solid #b8a070;
+            border-radius: 5px;
+            background: linear-gradient(180deg, #fff 0%, #f5edd5 50%, #e8dcc0 100%);
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: #1a1a2e;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            box-shadow: 0 3px 6px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .tile-btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 10px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+            background: linear-gradient(180deg, #fffff0 0%, #fff8e0 50%, #f0e8c8 100%);
+        }
+
+        .tile-btn:active:not(:disabled) {
+            transform: translateY(1px);
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+        }
+
+        .tile-btn:disabled {
+            opacity: 0.3;
+            cursor: not-allowed;
+            box-shadow: none;
+        }
+
+        .tile-btn .badge {
+            position: absolute;
+            top: -5px;
+            right: -5px;
+            background: #cc2222;
+            color: #fff;
+            border-radius: 50%;
+            width: 18px;
+            height: 18px;
+            font-size: 0.6rem;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            line-height: 1;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+        }
+
+        .tile-btn:disabled .badge {
+            background: #555;
+        }
+
+        /* Result area */
+        .result-section {
+            min-height: 80px;
+        }
+
+        .result-group {
+            margin-bottom: 10px;
+        }
+
+        .result-group:last-child {
+            margin-bottom: 0;
+        }
+
+        .result-label {
+            font-size: 0.7rem;
+            color: #a0c0a0;
+            margin-bottom: 6px;
+            font-weight: 600;
+        }
+
+        .result-tiles {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            align-items: center;
+        }
+
+        .result-tile {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 40px;
+            height: 54px;
+            border: 2px solid #ffd700;
+            border-radius: 5px;
+            background: linear-gradient(180deg, #fffde0 0%, #fff3a0 50%, #ffe860 100%);
+            font-size: 1.2rem;
+            font-weight: 700;
+            color: #1a1a2e;
+            animation: fadeIn 0.3s ease;
+            box-shadow: 0 2px 6px rgba(255, 215, 0, 0.3), 0 3px 6px rgba(0, 0, 0, 0.2);
+        }
+
+        .result-message {
+            color: #7a9a7a;
+            font-size: 0.8rem;
+        }
+
+        .result-message.no-wait {
+            color: #ff6b6b;
+            font-weight: 600;
+        }
+
+        .result-message.tenpai-info {
+            color: #ffd700;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Reset button */
+        .reset-btn {
+            display: block;
+            width: 100%;
+            padding: 12px;
+            border: 1px solid rgba(255, 215, 0, 0.3);
+            border-radius: 8px;
+            background: rgba(0, 0, 0, 0.2);
+            font-size: 0.9rem;
+            font-weight: 600;
+            color: #c8b88a;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+        .reset-btn:hover {
+            border-color: #ff6b6b;
+            color: #ff6b6b;
+            background: rgba(255, 50, 50, 0.1);
+        }
+
+        @media (min-width: 600px) {
+            .container {
+                max-width: 520px;
+            }
+            body {
+                padding: 24px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>待ち牌チェッカー</h1>
+        </header>
+
+        <div class="card">
+            <div class="hand-info">
+                <span class="card-label" style="margin-bottom:0">手牌</span>
+                <span class="hand-count" id="handCount">0 枚</span>
+            </div>
+            <div class="hand-tiles" id="handTiles">
+                <span class="hand-empty">牌を選択してください</span>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-label">牌を選択</div>
+            <div class="tile-buttons" id="tileButtons"></div>
+        </div>
+
+        <div class="card">
+            <div class="card-label">待ち牌</div>
+            <div class="result-section" id="resultSection"></div>
+        </div>
+
+        <button class="reset-btn" id="resetBtn">リセット</button>
+    </div>
+
+    <script>
+        // ===== Constants =====
+        const TILE_NAMES = ['1','2','3','4','5','6','7','8','9','字'];
+        const MAX_COPIES = 4;
+        const CHECK_POINTS = [4, 7, 10, 13]; // 3n+1
+        const MAX_TILES = 13;
+
+        // ===== State =====
+        let hand = new Array(10).fill(0);
+
+        // ===== DOM refs =====
+        const handCount = document.getElementById('handCount');
+        const handTiles = document.getElementById('handTiles');
+        const tileButtons = document.getElementById('tileButtons');
+        const resultSection = document.getElementById('resultSection');
+        const resetBtn = document.getElementById('resetBtn');
+
+        // ===== Algorithm =====
+
+        function canDecompose(h) {
+            let idx = -1;
+            for (let i = 0; i < 10; i++) {
+                if (h[i] > 0) { idx = i; break; }
+            }
+            if (idx === -1) return true;
+
+            if (h[idx] >= 3) {
+                h[idx] -= 3;
+                if (canDecompose(h)) { h[idx] += 3; return true; }
+                h[idx] += 3;
+            }
+
+            if (idx <= 6 && h[idx + 1] >= 1 && h[idx + 2] >= 1) {
+                h[idx]--; h[idx + 1]--; h[idx + 2]--;
+                if (canDecompose(h)) { h[idx]++; h[idx + 1]++; h[idx + 2]++; return true; }
+                h[idx]++; h[idx + 1]++; h[idx + 2]++;
+            }
+
+            return false;
+        }
+
+        function isComplete(h) {
+            for (let i = 0; i < 10; i++) {
+                if (h[i] >= 2) {
+                    h[i] -= 2;
+                    if (canDecompose(h)) { h[i] += 2; return true; }
+                    h[i] += 2;
+                }
+            }
+            return false;
+        }
+
+        function isSevenPairs(h) {
+            let pairs = 0;
+            for (let i = 0; i < 10; i++) {
+                if (h[i] % 2 !== 0) return false;
+                pairs += h[i] / 2;
+            }
+            return pairs === 7;
+        }
+
+        function findWaitingTilesForSize(targetSize) {
+            const waiting = [];
+            for (let i = 0; i < 10; i++) {
+                if (hand[i] >= MAX_COPIES) continue;
+
+                hand[i]++;
+                let wins = isComplete(hand);
+                if (!wins && targetSize === 13) {
+                    wins = isSevenPairs(hand);
+                }
+                hand[i]--;
+
+                if (wins) waiting.push(i);
+            }
+            return waiting;
+        }
+
+        // ===== UI =====
+
+        function getTotalTiles() {
+            return hand.reduce((a, b) => a + b, 0);
+        }
+
+        function render() {
+            const total = getTotalTiles();
+
+            // Hand count
+            handCount.textContent = `${total} 枚`;
+
+            // Hand tiles display
+            handTiles.innerHTML = '';
+            if (total === 0) {
+                handTiles.innerHTML = '<span class="hand-empty">牌を選択してください</span>';
+            } else {
+                for (let i = 0; i < 10; i++) {
+                    for (let j = 0; j < hand[i]; j++) {
+                        const el = document.createElement('div');
+                        el.className = 'hand-tile';
+                        el.textContent = TILE_NAMES[i];
+                        el.dataset.idx = i;
+                        handTiles.appendChild(el);
+                    }
+                }
+            }
+
+            // Tile input buttons
+            tileButtons.innerHTML = '';
+            for (let i = 0; i < 10; i++) {
+                const btn = document.createElement('button');
+                btn.className = 'tile-btn';
+                btn.textContent = TILE_NAMES[i];
+                btn.dataset.idx = i;
+
+                const remaining = MAX_COPIES - hand[i];
+                const badge = document.createElement('span');
+                badge.className = 'badge';
+                badge.textContent = remaining;
+                btn.appendChild(badge);
+
+                if (remaining === 0 || total >= MAX_TILES) {
+                    btn.disabled = true;
+                }
+
+                tileButtons.appendChild(btn);
+            }
+
+            // Result: check at each checkpoint that matches current total
+            resultSection.innerHTML = '';
+            const activeCheckpoints = CHECK_POINTS.filter(cp => cp <= total);
+
+            if (activeCheckpoints.length === 0) {
+                resultSection.innerHTML = '<span class="result-message">4枚以上で待ち判定を表示します</span>';
+            } else {
+                activeCheckpoints.forEach(cp => {
+                    // Temporarily reduce hand to this checkpoint size
+                    // We check waiting tiles using only the first cp tiles (by the sorted order in the hand array)
+                    // But since we're adding continuously, we need to check the current hand at that count
+                    // For checkpoints < total, we can't check because hand has more tiles
+                    // So we only check at exact checkpoints
+                });
+
+                // Recalculate: show results for all checkpoints <= total
+                // We need to evaluate at each checkpoint
+                // For the current total, if it matches a checkpoint, show waiting
+                // For past checkpoints, we can't retroactively check (hand has changed)
+                // So: show results for the CURRENT total if it's a checkpoint
+                // And keep showing the last checkpoint result while adding more tiles
+
+                let hasResult = false;
+                // Check all checkpoints at or below current total
+                CHECK_POINTS.forEach(cp => {
+                    if (cp > total) return;
+                    if (cp === total) {
+                        // Exact match: compute waiting tiles
+                        const waiting = findWaitingTilesForSize(cp);
+                        const group = document.createElement('div');
+                    group.className = 'result-group';
+
+                        const label = document.createElement('div');
+                        label.className = 'result-label';
+                        label.textContent = `${cp}枚時点`;
+
+                        const tiles = document.createElement('div');
+                        tiles.className = 'result-tiles';
+
+                        if (waiting.length > 0) {
+                            waiting.forEach(idx => {
+                                const el = document.createElement('div');
+                                el.className = 'result-tile';
+                                el.textContent = TILE_NAMES[idx];
+                                tiles.appendChild(el);
+                            });
+                        } else {
+                            tiles.innerHTML = '<span class="result-message no-wait">テンパイなし</span>';
+                        }
+
+                        group.appendChild(label);
+                        group.appendChild(tiles);
+                        resultSection.appendChild(group);
+                        hasResult = true;
+                    }
+                });
+
+                if (!hasResult) {
+                    // Between checkpoints
+                    const nextCp = CHECK_POINTS.find(cp => cp > total);
+                    if (nextCp) {
+                        const remaining = nextCp - total;
+                        resultSection.innerHTML = `<span class="result-message">あと ${remaining} 枚で次の判定 (${nextCp}枚)</span>`;
+                    }
+                }
+            }
+        }
+
+        function addTile(idx) {
+            const total = getTotalTiles();
+            if (total >= MAX_TILES) return;
+            if (hand[idx] >= MAX_COPIES) return;
+            hand[idx]++;
+            render();
+        }
+
+        function removeTile(idx) {
+            if (hand[idx] <= 0) return;
+            hand[idx]--;
+            render();
+        }
+
+        function resetHand() {
+            hand.fill(0);
+            render();
+        }
+
+        // ===== Event listeners =====
+
+        tileButtons.addEventListener('click', e => {
+            const btn = e.target.closest('.tile-btn');
+            if (!btn || btn.disabled) return;
+            addTile(parseInt(btn.dataset.idx));
+        });
+
+        handTiles.addEventListener('click', e => {
+            const tile = e.target.closest('.hand-tile');
+            if (!tile) return;
+            removeTile(parseInt(tile.dataset.idx));
+        });
+
+        resetBtn.addEventListener('click', resetHand);
+
+        // ===== Init =====
+        render();
+    </script>
+</body>
+</html>
